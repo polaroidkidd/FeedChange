@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Card, cn, Heading, P, Toast } from 'flowbite-svelte';
 	import { BadgeCheckSolid, TrashBinOutline } from 'flowbite-svelte-icons';
+	import { onDestroy, onMount } from 'svelte';
 
 	import { page } from '$app/stores';
 	import { m } from '$lib/paraglide/messages';
@@ -21,10 +22,34 @@
 	}
 
 	let { events = $bindable<Event[]>([]), babyName }: Props = $props();
-	// Sort events from most recent to oldest
-	let sortedEvents = $derived(
-		events.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 10)
+	type UiEvent = Event & {
+		timeAgo: string;
+	};
+
+	let uiEvents = $derived<UiEvent[]>(
+		events
+			.map((event) => ({
+				...event,
+				timeAgo: formatEventTime(event)
+			}))
+			.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+			.slice(0, 10)
 	);
+	let intervalId: ReturnType<typeof setInterval>;
+	onMount(() => {
+		intervalId = setInterval(() => {
+			uiEvents = uiEvents.map((event) => ({
+				...event,
+				timeAgo: formatEventTime(event)
+			}));
+		}, 1000 * 60);
+	});
+	onDestroy(() => {
+		clearInterval(intervalId);
+	});
+
+	$inspect(uiEvents);
+
 	function formatEventTitle(event: Event): string {
 		if (event.diaperChanged) {
 			return m['baby.actions.diapered.hasBeen']({ name: babyName });
@@ -42,6 +67,7 @@
 		}
 		return 'baby.svg';
 	}
+
 	function formatEventTime(event: Event) {
 		const { days, hours, minutes } = temporalState.timeAgo(event.createdAt);
 
@@ -63,7 +89,7 @@
 			});
 			if (response.ok) {
 				const data = await response.json();
-				sortedEvents = events
+				uiEvents = uiEvents
 					.filter((event) => event.id !== data.id)
 					.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 				toastStatus = true;
@@ -95,7 +121,7 @@
 			</Heading>
 		{:else}
 			<div class={cn('flex flex-col gap-2')}>
-				{#each sortedEvents as event (event.id)}
+				{#each uiEvents as event (event.id)}
 					<hr class="w-full border-gray-200" />
 					<div class={cn('flex items-center gap-3 p-2')}>
 						<img src={getEventIcon(event)} alt="event icon" class={cn('h-6 w-6')} />

@@ -205,7 +205,7 @@
 					)}
 					min={0}
 					max={form.todayBottleSize}
-					step={1}
+					step={5}
 					disabled={isLoading}
 				/>
 
@@ -216,7 +216,7 @@
 			<Range
 				min={0}
 				max={form.todayBottleSize}
-				step={1}
+				step={5}
 				bind:value={form.amountConsumed}
 				disabled={isLoading}
 			/>
